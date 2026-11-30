@@ -9,7 +9,7 @@ import { TransferProofUpload } from "@/components/krezoema/TransferProofUpload";
 import { useAuth } from "@/context/AuthContext";
 import { getCustomerOrders } from "@/lib/api/ecommerce";
 import type { ApiOrder, OrderStatus } from "@/lib/api/types";
-import { formatRupiah } from "@/lib/api/helpers";
+import { formatRupiah, resolveImageUrl } from "@/lib/api/helpers";
 import {
   Package,
   Clock,
@@ -252,6 +252,17 @@ function formatOrderDate(dateStr?: string | null): string {
   }
 }
 
+function formatEtdDisplay(etd?: string | null): string {
+  if (!etd || etd.trim() === "" || etd.toLowerCase() === "null") {
+    return "Belum tersedia";
+  }
+  const clean = etd.trim();
+  if (/hari/i.test(clean)) {
+    return clean;
+  }
+  return `${clean} hari`;
+}
+
 const ITEMS_PER_PAGE = 10;
 
 export default function PesananPage() {
@@ -266,7 +277,7 @@ export default function PesananPage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isAccountCopied, setIsAccountCopied] = useState(false);
   const [isTotalCopied, setIsTotalCopied] = useState(false);
-
+  const [isTrackingCopied, setIsTrackingCopied] = useState(false);
 
   const handleCopyAccount = (accNo: string) => {
     navigator.clipboard.writeText(accNo);
@@ -278,6 +289,12 @@ export default function PesananPage() {
     navigator.clipboard.writeText(String(amount));
     setIsTotalCopied(true);
     setTimeout(() => setIsTotalCopied(false), 2000);
+  };
+
+  const handleCopyTracking = (tracking: string) => {
+    navigator.clipboard.writeText(tracking);
+    setIsTrackingCopied(true);
+    setTimeout(() => setIsTrackingCopied(false), 2000);
   };
 
   // Fetch orders from existing endpoint GET /api/ecommerce/orders
@@ -538,6 +555,12 @@ export default function PesananPage() {
 
                         {/* Status Badges */}
                         <div className="self-start sm:self-auto flex items-center gap-2 flex-wrap">
+                          {order.tracking_number && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-pink-50 text-brand-pink border border-pink-200">
+                              <Truck className="w-3 h-3" />
+                              Resi: {order.tracking_number}
+                            </span>
+                          )}
                           {order.payment_status && (
                             <span
                               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
@@ -562,7 +585,7 @@ export default function PesananPage() {
 
                       {/* Middle & Bottom Row: Summary & Action */}
                       <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-6 text-xs sm:text-sm">
+                        <div className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm flex-wrap">
                           <div>
                             <span className="text-muted-foreground block text-[11px] mb-0.5">
                               Jumlah Item
@@ -577,7 +600,20 @@ export default function PesananPage() {
                             </span>
                           </div>
 
-                          <div className="border-l border-border/60 pl-6">
+                          <div className="border-l border-border/60 pl-4 sm:pl-6">
+                            <span className="text-muted-foreground block text-[11px] mb-0.5">
+                              Pengiriman
+                            </span>
+                            <span className="font-semibold text-foreground uppercase block text-xs">
+                              {order.shipping_courier || order.shipping_method}
+                              {order.shipping_service ? ` (${order.shipping_service})` : ''}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground block">
+                              Estimasi tiba: <span className="text-foreground font-medium">{formatEtdDisplay(order.shipping_etd)}</span>
+                            </span>
+                          </div>
+
+                          <div className="border-l border-border/60 pl-4 sm:pl-6">
                             <span className="text-muted-foreground block text-[11px] mb-0.5">
                               Total Pesanan
                             </span>
@@ -883,11 +919,11 @@ export default function PesananPage() {
                 />
               )}
 
-              {/* Shipping Address Snapshot */}
+              {/* Shipping Address Section */}
               <div>
                 <h4 className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2 flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-brand-pink" />
-                  <span>Informasi Pengiriman</span>
+                  <span>Alamat Pengiriman</span>
                 </h4>
                 <div className="p-4 rounded-2xl bg-white border border-border/80 text-xs sm:text-sm space-y-1">
                   <div className="font-semibold text-foreground">
@@ -917,31 +953,103 @@ export default function PesananPage() {
                       .filter(Boolean)
                       .join(", ")}
                   </div>
-                  <div className="pt-2 mt-2 border-t border-border/60 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">Kurir & Layanan:</span>
-                      <span className="font-semibold text-foreground">
-                        {selectedOrder.shipping_courier || selectedOrder.shipping_method}
-                        {selectedOrder.shipping_service ? ` - ${selectedOrder.shipping_service}` : ''}
+                </div>
+              </div>
+
+              {/* Dedicated Shipping & Estimation Information Section */}
+              <div>
+                <h4 className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2 flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-brand-pink" />
+                  <span>Informasi Pengiriman</span>
+                </h4>
+                <div className="p-4 rounded-2xl bg-white border border-border/80 space-y-3.5">
+                  {/* Grid details */}
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 bg-brand-warm/30 rounded-xl border border-border/60">
+                      <span className="text-[11px] text-muted-foreground block">Kurir</span>
+                      <span className="font-bold text-foreground uppercase tracking-wide text-xs sm:text-sm block mt-0.5">
+                        {selectedOrder.shipping_courier || selectedOrder.shipping_method || "-"}
                       </span>
                     </div>
+
+                    <div className="p-3 bg-brand-warm/30 rounded-xl border border-border/60">
+                      <span className="text-[11px] text-muted-foreground block">Layanan</span>
+                      <span className="font-semibold text-foreground text-xs sm:text-sm block mt-0.5">
+                        {selectedOrder.shipping_service || "Reguler"}
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-brand-warm/30 rounded-xl border border-border/60">
+                      <span className="text-[11px] text-muted-foreground block">Estimasi Tiba</span>
+                      <span className="font-semibold text-brand-pink text-xs sm:text-sm block mt-0.5">
+                        {formatEtdDisplay(selectedOrder.shipping_etd)}
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-brand-warm/30 rounded-xl border border-border/60">
+                      <span className="text-[11px] text-muted-foreground block">Status</span>
+                      <span className="font-semibold text-foreground text-xs sm:text-sm block mt-0.5">
+                        {STATUS_CONFIG[selectedOrder.status]?.label || selectedOrder.status}
+                      </span>
+                    </div>
+
                     {Boolean(selectedOrder.total_weight) && (
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Berat Paket:</span>
+                      <div className="col-span-2 p-2.5 bg-gray-50 rounded-xl border border-border/60 flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Total Berat Paket:</span>
                         <span className="font-medium text-foreground">
                           {selectedOrder.total_weight}g (~{selectedOrder.total_weight_kg || Math.ceil((selectedOrder.total_weight || 0) / 1000)} kg)
                         </span>
                       </div>
                     )}
-                    {selectedOrder.tracking_number && (
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-muted-foreground text-xs">Nomor Resi:</span>
-                        <span className="font-mono font-bold text-xs text-brand-pink bg-pink-50 px-2 py-0.5 rounded border border-pink-200">
-                          {selectedOrder.tracking_number}
-                        </span>
-                      </div>
-                    )}
                   </div>
+
+                  {/* Resi Box */}
+                  {selectedOrder.tracking_number ? (
+                    <div className="pt-2 border-t border-border/60">
+                      <div className="p-3.5 bg-pink-50/70 border border-pink-200/90 rounded-xl space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-brand-pink uppercase tracking-wider flex items-center gap-1.5">
+                            <Truck className="w-3.5 h-3.5" />
+                            Nomor Resi
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyTracking(selectedOrder.tracking_number!)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-pink-200 text-xs font-medium text-brand-pink hover:bg-pink-100/50 cursor-pointer transition-colors shadow-2xs"
+                            title="Salin nomor resi"
+                          >
+                            {isTrackingCopied ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="text-emerald-600 font-semibold">Tersalin</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5 text-brand-pink" />
+                                <span>Salin Resi</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <div className="font-mono font-bold text-sm sm:text-base text-foreground tracking-wider">
+                          {selectedOrder.tracking_number}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground leading-relaxed">
+                          Gunakan nomor resi di atas untuk melacak status paket pesanan Anda melalui pihak ekspedisi{" "}
+                          <span className="font-semibold text-foreground uppercase">
+                            {selectedOrder.shipping_courier || selectedOrder.shipping_method}
+                          </span>.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pt-2 border-t border-border/60">
+                      <div className="p-3 bg-gray-50 border border-gray-200/80 rounded-xl text-xs text-muted-foreground flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <span>Nomor resi akan muncul setelah pesanan diserahkan ke pihak ekspedisi.</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -958,19 +1066,35 @@ export default function PesananPage() {
                         key={item.id}
                         className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm"
                       >
-                        <div className="flex-1">
-                          <p className="font-semibold text-foreground">
-                            {item.product_name}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                            {item.variant_name && (
-                              <span>Varian: {item.variant_name}</span>
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-12 h-12 rounded-xl bg-brand-warm/60 border border-border/60 overflow-hidden shrink-0 flex items-center justify-center">
+                            {item.image_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={resolveImageUrl(item.image_url) || item.image_url}
+                                alt={item.product_name}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Package className="w-5 h-5 text-brand-pink/70" />
                             )}
-                            {item.sku && <span>· SKU: {item.sku}</span>}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground truncate">
+                              {item.product_name}
+                            </p>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 flex-wrap">
+                              {item.variant_name && (
+                                <span className="inline-block text-[11px] font-medium text-brand-pink bg-pink-50 px-1.5 py-0.5 rounded border border-pink-200/60">
+                                  Varian: {item.variant_name}
+                                </span>
+                              )}
+                              {item.sku && <span>· SKU: {item.sku}</span>}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-6 sm:text-right">
+                        <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 sm:text-right shrink-0">
                           <div className="text-muted-foreground text-xs">
                             {item.quantity} × {formatRupiah(item.unit_price)}
                           </div>

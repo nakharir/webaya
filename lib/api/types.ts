@@ -267,6 +267,7 @@ export interface ApiOrderItem {
   product_name: string;
   variant_name: string | null;
   sku: string | null;
+  image_url?: string | null;
   unit_price: number;
   quantity: number;
   subtotal: number;
