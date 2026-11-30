@@ -310,4 +310,15 @@ export async function uploadTransferProof(
   return response.data.data;
 }
 
+export async function cancelCustomerOrder(
+  orderId: number | string,
+  payload: { reason: string; notes?: string }
+): Promise<ApiOrder> {
+  const response = await ecommerceClient.post<{ data: ApiOrder }>(
+    `/orders/${encodeURIComponent(String(orderId))}/cancel`,
+    payload
+  );
+  return response.data.data;
+}
+
 export default ecommerceClient;

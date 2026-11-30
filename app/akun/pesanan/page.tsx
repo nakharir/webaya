@@ -7,7 +7,7 @@ import Navbar from "@/components/krezoema/Navbar";
 import Footer from "@/components/krezoema/Footer";
 import { TransferProofUpload } from "@/components/krezoema/TransferProofUpload";
 import { useAuth } from "@/context/AuthContext";
-import { getCustomerOrders } from "@/lib/api/ecommerce";
+import { getCustomerOrders, cancelCustomerOrder } from "@/lib/api/ecommerce";
 import type { ApiOrder, OrderStatus } from "@/lib/api/types";
 import { formatRupiah, resolveImageUrl } from "@/lib/api/helpers";
 import {
@@ -129,26 +129,83 @@ const TIMELINE_STEPS: { key: OrderStatus; label: string }[] = [
   { key: "completed", label: "Selesai" },
 ];
 
-function OrderTimeline({ status }: { status: OrderStatus }) {
+export const CUSTOMER_CANCEL_REASONS = [
+  "Ingin mengubah pesanan",
+  "Salah memilih produk",
+  "Salah memasukkan alamat",
+  "Ingin mengubah metode pembayaran",
+  "Pesanan tidak lagi diperlukan",
+  "Alasan lainnya",
+];
+
+function OrderTimeline({
+  status,
+  cancelledAt,
+  cancelledBy,
+  cancellationReason,
+  cancellationNotes,
+}: {
+  status: OrderStatus;
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
+  cancellationNotes?: string | null;
+}) {
   if (status === "cancelled") {
+    const cancelledByLabel =
+      cancelledBy === "customer"
+        ? "Pelanggan"
+        : cancelledBy === "admin"
+        ? "Admin KREZOEMA"
+        : cancelledBy || "Pelanggan / Admin";
+
     return (
-      <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200/80">
+      <div className="p-4 sm:p-5 rounded-2xl bg-rose-50/80 border border-rose-200/90 space-y-2">
         <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-            <XCircle className="w-4 h-4 stroke-[2]" />
+          <div className="w-9 h-9 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+            <XCircle className="w-5 h-5 stroke-[2]" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-rose-900 tracking-wide uppercase">
-                Pesanan Dibatalkan
-              </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-200/80 text-rose-800 font-semibold">
-                Cancelled
-              </span>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-rose-900 tracking-wide uppercase">
+                  Pesanan Dibatalkan
+                </span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-200 text-rose-800 font-semibold">
+                  Cancelled
+                </span>
+              </div>
+              {cancelledAt && (
+                <span className="text-[11px] text-rose-800 font-medium">
+                  {formatOrderDate(cancelledAt)}
+                </span>
+              )}
             </div>
+
             <p className="text-xs text-rose-700 mt-1 leading-relaxed">
               Pesanan ini telah dibatalkan dan proses pemesanan tidak dilanjutkan.
             </p>
+
+            <div className="mt-2.5 pt-2.5 border-t border-rose-200/80 text-xs space-y-1">
+              <div>
+                <span className="text-rose-900 font-semibold">Dibatalkan oleh: </span>
+                <span className="inline-block px-2 py-0.5 rounded-md bg-white text-rose-800 font-medium border border-rose-200 text-[11px]">
+                  {cancelledByLabel}
+                </span>
+              </div>
+              {cancellationReason && (
+                <div>
+                  <span className="text-rose-900 font-semibold">Alasan pembatalan: </span>
+                  <span className="text-rose-800">{cancellationReason}</span>
+                </div>
+              )}
+              {cancellationNotes && (
+                <div>
+                  <span className="text-rose-900 font-semibold">Keterangan: </span>
+                  <span className="text-rose-800 italic">{cancellationNotes}</span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -278,6 +335,50 @@ export default function PesananPage() {
   const [isAccountCopied, setIsAccountCopied] = useState(false);
   const [isTotalCopied, setIsTotalCopied] = useState(false);
   const [isTrackingCopied, setIsTrackingCopied] = useState(false);
+
+  // Cancellation State
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelNotes, setCancelNotes] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelSuccessMsg, setCancelSuccessMsg] = useState<string | null>(null);
+
+  const handleCancelOrderSubmit = async () => {
+    if (!selectedOrder) return;
+    setCancelError(null);
+
+    if (!cancelReason) {
+      setCancelError("Silakan pilih alasan pembatalan pesanan.");
+      return;
+    }
+
+    if (cancelReason === "Alasan lainnya" && !cancelNotes.trim()) {
+      setCancelError("Keterangan wajib diisi jika memilih opsi 'Alasan lainnya'.");
+      return;
+    }
+
+    setIsCancelling(true);
+    try {
+      const updated = await cancelCustomerOrder(selectedOrder.id, {
+        reason: cancelReason,
+        notes: cancelNotes.trim() || undefined,
+      });
+
+      setSelectedOrder(updated);
+      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      setShowCancelDialog(false);
+      setCancelSuccessMsg("Pesanan berhasil dibatalkan.");
+      setTimeout(() => setCancelSuccessMsg(null), 5000);
+    } catch (err: any) {
+      setCancelError(
+        err?.response?.data?.message ||
+          "Gagal membatalkan pesanan. Silakan periksa kembali atau hubungi Admin."
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   const handleCopyAccount = (accNo: string) => {
     navigator.clipboard.writeText(accNo);
@@ -583,6 +684,13 @@ export default function PesananPage() {
                         </div>
                       </div>
 
+                      {order.status === "cancelled" && order.cancellation_reason && (
+                        <div className="mt-2.5 text-xs text-rose-700 bg-rose-50/70 border border-rose-200/60 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                          <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          <span>Alasan pembatalan: <strong>{order.cancellation_reason}</strong></span>
+                        </div>
+                      )}
+
                       {/* Middle & Bottom Row: Summary & Action */}
                       <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm flex-wrap">
@@ -787,8 +895,22 @@ export default function PesananPage() {
                 </div>
               </div>
 
+              {/* Cancellation Success Message */}
+              {cancelSuccessMsg && (
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-medium">{cancelSuccessMsg}</span>
+                </div>
+              )}
+
               {/* Status Timeline */}
-              <OrderTimeline status={selectedOrder.status} />
+              <OrderTimeline
+                status={selectedOrder.status}
+                cancelledAt={selectedOrder.cancelled_at}
+                cancelledBy={selectedOrder.cancelled_by}
+                cancellationReason={selectedOrder.cancellation_reason}
+                cancellationNotes={selectedOrder.cancellation_notes}
+              />
 
               {/* Manual Bank Transfer Payment Box */}
               {selectedOrder.status !== "cancelled" && (
@@ -1136,6 +1258,31 @@ export default function PesananPage() {
                 </div>
               </div>
 
+              {/* Notice if paid or processing (cannot cancel directly) */}
+              {selectedOrder.status !== "cancelled" && selectedOrder.payment_status === "paid" && (
+                <div className="p-3.5 bg-amber-50/80 border border-amber-200/80 rounded-2xl text-xs text-amber-800 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold block">Pembayaran Sudah Terverifikasi</span>
+                    <span className="text-amber-700 leading-relaxed">
+                      Pesanan yang pembayarannya telah terverifikasi tidak dapat dibatalkan langsung. Silakan hubungi Admin melalui WhatsApp jika ingin mengajukan pembatalan dan penanganan refund.
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {selectedOrder.status === "processing" && (
+                <div className="p-3.5 bg-blue-50/80 border border-blue-200/80 rounded-2xl text-xs text-blue-800 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold block">Pesanan Sedang Diproses</span>
+                    <span className="text-blue-700 leading-relaxed">
+                      Pesanan yang sedang disiapkan/diproses tidak dapat dibatalkan secara mandiri. Silakan hubungi Admin untuk informasi lebih lanjut.
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Order Notes (if any) */}
               {selectedOrder.notes && (
                 <div className="p-4 rounded-2xl bg-white border border-border/80 text-xs">
@@ -1151,17 +1298,37 @@ export default function PesananPage() {
 
             {/* Modal Footer */}
             <div className="p-4 sm:p-5 border-t border-border/60 bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
-              <a
-                href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-                  `Halo Admin KREZOEMA, saya ingin menanyakan status pesanan saya: ${selectedOrder.order_number}`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-border text-xs font-semibold text-foreground hover:bg-brand-warm transition-colors"
-              >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Tanya Admin via WhatsApp</span>
-              </a>
+              <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+                {/* Batalkan Pesanan Button (Customer) */}
+                {["pending", "confirmed"].includes(selectedOrder.status) &&
+                  ["unpaid", "waiting_verification", "rejected"].includes(selectedOrder.payment_status) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelReason("");
+                        setCancelNotes("");
+                        setCancelError(null);
+                        setShowCancelDialog(true);
+                      }}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full border border-rose-300 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors shadow-2xs"
+                    >
+                      <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Batalkan Pesanan</span>
+                    </button>
+                  )}
+
+                <a
+                  href={`https://wa.me/6281234567890?text=${encodeURIComponent(
+                    `Halo Admin KREZOEMA, saya ingin menanyakan status pesanan saya: ${selectedOrder.order_number}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-border text-xs font-semibold text-foreground hover:bg-brand-warm transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Tanya Admin via WhatsApp</span>
+                </a>
+              </div>
 
               <button
                 type="button"
@@ -1169,6 +1336,157 @@ export default function PesananPage() {
                 className="w-full sm:w-auto px-6 py-2 rounded-full bg-foreground text-background font-semibold text-xs sm:text-sm hover:opacity-90 transition-opacity"
               >
                 Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DIALOG KONFIRMASI PEMBATALAN PESANAN PELANGGAN */}
+      {showCancelDialog && selectedOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
+            onClick={() => {
+              if (!isCancelling) setShowCancelDialog(false);
+            }}
+          />
+
+          <div className="relative z-10 w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-border/80 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="p-5 sm:p-6 border-b border-border/60 flex items-center justify-between bg-rose-50/60">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <XCircle className="w-5 h-5 stroke-[2]" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-foreground text-sm sm:text-base">
+                    Batalkan Pesanan
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+                    {selectedOrder.order_number}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isCancelling) setShowCancelDialog(false);
+                }}
+                disabled={isCancelling}
+                className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm">
+              <p className="text-muted-foreground leading-relaxed">
+                Apakah Anda yakin ingin membatalkan pesanan ini? Stok produk yang dipesan akan dikembalikan ke sistem dan pesanan Anda tidak akan diproses lebih lanjut.
+              </p>
+
+              {/* Order Info Card */}
+              <div className="p-3.5 bg-brand-warm rounded-2xl border border-border/80 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Nomor Pesanan:</span>
+                  <span className="font-mono font-bold text-foreground">{selectedOrder.order_number}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Total Tagihan:</span>
+                  <span className="font-extrabold text-brand-pink-dark">{formatRupiah(selectedOrder.total)}</span>
+                </div>
+              </div>
+
+              {cancelError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                  <span>{cancelError}</span>
+                </div>
+              )}
+
+              {/* Pilihan Alasan Pembatalan */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider">
+                  Pilih Alasan Pembatalan <span className="text-rose-600">*</span>
+                </label>
+                <div className="space-y-1.5">
+                  {CUSTOMER_CANCEL_REASONS.map((reason) => (
+                    <label
+                      key={reason}
+                      className={`flex items-center gap-3 p-3 rounded-xl border text-xs sm:text-sm cursor-pointer transition-all ${
+                        cancelReason === reason
+                          ? "border-rose-400 bg-rose-50/60 font-semibold text-rose-950 shadow-2xs"
+                          : "border-border/80 bg-white hover:bg-brand-warm/50 text-foreground"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="cancelReason"
+                        value={reason}
+                        checked={cancelReason === reason}
+                        onChange={(e) => {
+                          setCancelReason(e.target.value);
+                          setCancelError(null);
+                        }}
+                        className="text-rose-600 focus:ring-rose-500 w-4 h-4"
+                      />
+                      <span>{reason}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Input Keterangan Alasan Lainnya / Tambahan */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider">
+                  Keterangan {cancelReason === "Alasan lainnya" ? (
+                    <span className="text-rose-600">* (Wajib diisi)</span>
+                  ) : (
+                    <span className="text-muted-foreground font-normal lowercase">(opsional)</span>
+                  )}
+                </label>
+                <textarea
+                  rows={3}
+                  value={cancelNotes}
+                  onChange={(e) => {
+                    setCancelNotes(e.target.value);
+                    setCancelError(null);
+                  }}
+                  placeholder={
+                    cancelReason === "Alasan lainnya"
+                      ? "Jelaskan alasan pembatalan Anda..."
+                      : "Tuliskan catatan tambahan jika ada..."
+                  }
+                  className="w-full p-3 rounded-xl border border-border/80 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-400 resize-none"
+                />
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="p-4 sm:p-5 border-t border-border/60 bg-white flex flex-col sm:flex-row items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowCancelDialog(false)}
+                disabled={isCancelling}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-full border border-border text-xs font-semibold text-foreground hover:bg-brand-warm transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelOrderSubmit}
+                disabled={isCancelling}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50"
+              >
+                {isCancelling ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Membatalkan Pesanan...</span>
+                  </>
+                ) : (
+                  <span>Konfirmasi Batalkan Pesanan</span>
+                )}
               </button>
             </div>
           </div>

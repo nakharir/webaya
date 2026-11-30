@@ -310,6 +310,25 @@ export interface ApiOrder {
   subtotal: number;
   shipping_cost: number;
   total: number;
+  cancelled_at?: string | null;
+  cancelled_by?: "admin" | "customer" | string | null;
+  cancelled_by_id?: number | null;
+  cancelled_by_name?: string | null;
+  cancellation_reason?: string | null;
+  cancellation_notes?: string | null;
+  requires_refund?: boolean;
+  refund_status?: string | null;
+  status_histories?: {
+    id: number;
+    order_id: number;
+    status: OrderStatus;
+    previous_status?: string | null;
+    changed_by_type: "admin" | "customer" | "system";
+    changed_by_id?: number | null;
+    reason?: string | null;
+    notes?: string | null;
+    created_at?: string;
+  }[];
   transfer_proof_url?: string | null;
   items?: ApiOrderItem[];
   customer?: {
