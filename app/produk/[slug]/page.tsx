@@ -4,8 +4,6 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getProductBySlug, getProducts } from "@/lib/api/ecommerce";
 import type { ApiProduct } from "@/lib/api/types";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import ProductCard from "@/components/krezoema/ProductCard";
 import ProductDetailView from "@/components/krezoema/ProductDetailView";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -92,10 +90,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      {/* 1. Navbar */}
-      <Navbar />
-
+    <div className="flex-1 flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
       <main className="flex-1 w-full overflow-x-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-10">
           
@@ -238,9 +233,6 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
         </div>
       </main>
-
-      {/* 6. Footer */}
-      <Footer />
     </div>
   );
 }

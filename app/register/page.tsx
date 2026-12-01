@@ -3,8 +3,6 @@
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import { useAuth } from "@/context/AuthContext";
 import { ArrowRight, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { getSafeRedirectUrl } from "@/lib/api/helpers";
@@ -319,9 +317,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      <Navbar />
-
+    <div className="flex-1 flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
       <main className="flex-1 flex items-center justify-center py-12 sm:py-16 px-4 sm:px-6">
         <Suspense
           fallback={
@@ -333,8 +329,6 @@ export default function RegisterPage() {
           <RegisterForm />
         </Suspense>
       </main>
-
-      <Footer />
     </div>
   );
 }

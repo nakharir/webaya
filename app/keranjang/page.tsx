@@ -1,7 +1,5 @@
 import React from "react";
 import type { Metadata } from "next";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import CartContent from "@/components/krezoema/CartContent";
 
 export const metadata: Metadata = {
@@ -17,17 +15,11 @@ export const metadata: Metadata = {
 
 export default function KeranjangPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      {/* 1. Navbar with Cart Counter */}
-      <Navbar />
-
-      {/* 2. Main Cart Flow */}
+    <div className="flex-1 flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
+      {/* Main Cart Flow */}
       <main className="flex-1 w-full overflow-x-hidden">
         <CartContent />
       </main>
-
-      {/* 3. Footer */}
-      <Footer />
     </div>
   );
 }

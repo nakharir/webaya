@@ -1,11 +1,8 @@
 import React from "react";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 
 export default function ProductDetailLoading() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased">
-      <Navbar />
+    <div className="flex-1 flex flex-col bg-background text-foreground antialiased">
       <main className="flex-1 w-full overflow-x-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-10 animate-pulse">
           {/* Breadcrumb skeleton */}
@@ -27,7 +24,6 @@ export default function ProductDetailLoading() {
           </div>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

@@ -3,8 +3,6 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import { useAuth, CustomerAddress } from "@/context/AuthContext";
 import { cariWilayah, type WilayahEntry } from "@/lib/kodepos";
 import {
@@ -331,9 +329,7 @@ export default function AkunPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      <Navbar />
-
+    <div className="flex-1 flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
       <main className="flex-1 py-8 sm:py-12 lg:py-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header & Account Greeting */}
@@ -1002,8 +998,6 @@ export default function AkunPage() {
           </div>
         </div>
       )}
-
-      <Footer />
     </div>
   );
 }

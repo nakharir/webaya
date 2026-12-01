@@ -1,7 +1,5 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import KoleksiContent from "@/components/krezoema/KoleksiContent";
 
 export const metadata: Metadata = {
@@ -17,10 +15,7 @@ export const metadata: Metadata = {
 
 export default function KoleksiPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      {/* Navigation Header */}
-      <Navbar />
-
+    <div className="flex-1 flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
       {/* Main Catalog Flow */}
       <main className="flex-1 w-full overflow-x-hidden">
         <Suspense
@@ -33,9 +28,6 @@ export default function KoleksiPage() {
           <KoleksiContent />
         </Suspense>
       </main>
-
-      {/* Footer */}
-      <Footer />
     </div>
   );
 }

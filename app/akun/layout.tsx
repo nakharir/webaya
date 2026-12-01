@@ -21,7 +21,7 @@ export default function AkunLayout({
   // Loading state while auth is hydrating
   if (!isHydrated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-brand-warm text-muted-foreground text-sm">
+      <div className="flex-1 flex items-center justify-center bg-brand-warm text-muted-foreground text-sm">
         Memuat...
       </div>
     );
@@ -30,7 +30,7 @@ export default function AkunLayout({
   // Redirect in progress
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-brand-warm text-muted-foreground text-sm">
+      <div className="flex-1 flex items-center justify-center bg-brand-warm text-muted-foreground text-sm">
         Mengalihkan ke halaman login...
       </div>
     );

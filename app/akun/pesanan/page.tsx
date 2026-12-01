@@ -3,8 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import { TransferProofUpload } from "@/components/krezoema/TransferProofUpload";
 import { useAuth } from "@/context/AuthContext";
 import { getCustomerOrders, cancelCustomerOrder } from "@/lib/api/ecommerce";
@@ -448,15 +446,13 @@ export default function PesananPage() {
   // Loading skeleton while restoring auth session
   if (!isHydrated || isLoading) {
     return (
-      <div className="min-h-screen flex flex-col bg-brand-warm text-foreground">
-        <Navbar />
+      <div className="flex-1 flex flex-col bg-brand-warm text-foreground">
         <main className="flex-1 flex items-center justify-center py-20 text-muted-foreground text-sm">
           <div className="flex items-center gap-3">
             <RefreshCw className="w-5 h-5 animate-spin text-brand-pink" />
             <span>Memuat data akun Anda...</span>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -464,8 +460,7 @@ export default function PesananPage() {
   // Auth Protection: Not Logged In View
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-        <Navbar />
+      <div className="flex-1 flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
         <main className="flex-1 flex items-center justify-center py-16 px-4 sm:px-6">
           <div className="max-w-md w-full bg-white rounded-3xl border border-border/80 p-8 sm:p-10 text-center shadow-sm">
             <div className="w-14 h-14 rounded-full bg-brand-pink-soft text-brand-pink-dark flex items-center justify-center mx-auto mb-4">
@@ -493,15 +488,12 @@ export default function PesananPage() {
             </div>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      <Navbar />
-
+    <div className="flex-1 flex flex-col bg-brand-warm text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
       <main className="flex-1 py-8 sm:py-12 lg:py-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header & Account Greeting */}
@@ -1492,8 +1484,6 @@ export default function PesananPage() {
           </div>
         </div>
       )}
-
-      <Footer />
     </div>
   );
 }

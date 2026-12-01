@@ -3,6 +3,8 @@ import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider } from "@/context/AuthContext";
+import Navbar from "@/components/krezoema/Navbar";
+import Footer from "@/components/krezoema/Footer";
 import { BRANDING_ASSETS } from "@/lib/branding";
 
 const playfair = Playfair_Display({
@@ -68,7 +70,13 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
         <AuthProvider>
-          <CartProvider>{children}</CartProvider>
+          <CartProvider>
+            <div className="min-h-screen flex flex-col">
+              <Navbar />
+              <div className="flex-1 flex flex-col">{children}</div>
+              <Footer />
+            </div>
+          </CartProvider>
         </AuthProvider>
       </body>
     </html>

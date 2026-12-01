@@ -1,8 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import Navbar from "@/components/krezoema/Navbar";
-import Footer from "@/components/krezoema/Footer";
 import CraftValues from "@/components/krezoema/CraftValues";
 import { ArrowRight } from "lucide-react";
 
@@ -19,9 +17,7 @@ export const metadata: Metadata = {
 
 export default function CeritaKamiPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
-      <Navbar />
-
+    <div className="flex-1 flex flex-col bg-background text-foreground antialiased selection:bg-brand-pink-soft selection:text-brand-pink-dark">
       <main className="flex-1 w-full overflow-x-hidden">
         {/* Header */}
         <section className="bg-brand-warm border-b border-border/60 py-12 sm:py-16 lg:py-20">
@@ -87,8 +83,6 @@ export default function CeritaKamiPage() {
           </div>
         </section>
       </main>
-
-      <Footer />
     </div>
   );
 }
