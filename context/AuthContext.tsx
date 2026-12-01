@@ -179,28 +179,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             : null;
 
         if (token) {
-          const customerData = await getCurrentCustomer();
-          if (!cancelled) {
-            setUser(mapApiCustomerToProfile(customerData));
-            setIsAddressesLoading(true);
-            try {
-              const fetched = await getCustomerAddresses();
-              if (!cancelled) setAddresses(fetched.map(mapApiAddress));
-            } catch (error: any) {
-              if (!cancelled) {
-                if (error?.response?.status === 401) {
-                  if (typeof window !== "undefined") localStorage.removeItem(TOKEN_STORAGE_KEY);
-                  setUser(null);
-                  setAddresses([]);
-                  setAddressError("Sesi Anda telah berakhir. Silakan masuk kembali.");
-                } else {
-                  setAddressError("Gagal memuat alamat. Silakan coba lagi.");
-                }
+          setIsAddressesLoading(true);
+          const [customerRes, addressesRes] = await Promise.allSettled([
+            getCurrentCustomer(),
+            getCustomerAddresses(),
+          ]);
+
+          if (cancelled) return;
+
+          if (customerRes.status === "fulfilled") {
+            setUser(mapApiCustomerToProfile(customerRes.value));
+            if (addressesRes.status === "fulfilled") {
+              setAddresses(addressesRes.value.map(mapApiAddress));
+            } else {
+              const err: any = addressesRes.reason;
+              if (err?.response?.status === 401) {
+                if (typeof window !== "undefined") localStorage.removeItem(TOKEN_STORAGE_KEY);
+                setUser(null);
+                setAddresses([]);
+                setAddressError("Sesi Anda telah berakhir. Silakan masuk kembali.");
+              } else {
+                setAddressError("Gagal memuat alamat. Silakan coba lagi.");
               }
-            } finally {
-              if (!cancelled) setIsAddressesLoading(false);
             }
+          } else {
+            if (typeof window !== "undefined") {
+              localStorage.removeItem(TOKEN_STORAGE_KEY);
+            }
+            setUser(null);
+            setAddresses([]);
           }
+          setIsAddressesLoading(false);
         } else {
           if (!cancelled) {
             setUser(null);

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -13,6 +13,12 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 export const dynamic = "force-dynamic";
 export const dynamicParams = true;
 
+// Deduplicate getProductBySlug between generateMetadata() and ProductDetailPage()
+// within the same server render pass (Axios bypasses Next.js fetch memoization).
+const getCachedProductBySlug = cache(async (slug: string) => {
+  return getProductBySlug(slug);
+});
+
 interface ProductPageProps {
   params: {
     slug: string;
@@ -21,7 +27,7 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   try {
-    const product = await getProductBySlug(params.slug);
+    const product = await getCachedProductBySlug(params.slug);
     return {
       title: `${product.name} — KREZOEMA`,
       description: product.description || "Koleksi material craft tangan Krezoema.",
@@ -41,7 +47,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   let product: ApiProduct | null = null;
 
   try {
-    product = await getProductBySlug(params.slug);
+    product = await getCachedProductBySlug(params.slug);
   } catch {
     notFound();
   }
