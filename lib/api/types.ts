@@ -271,8 +271,63 @@ export interface ApiOrderItem {
   unit_price: number;
   quantity: number;
   subtotal: number;
+  is_reviewed?: boolean;
+  review?: ApiProductReview | null;
   created_at?: string;
   updated_at?: string;
+}
+
+// ============================================================================
+// Product Reviews & Ratings Types
+// ============================================================================
+
+export interface ApiProductReviewMedia {
+  id: number;
+  media_type: "image" | "video";
+  file_path: string;
+  url: string;
+  mime_type: string;
+  file_size: number;
+  created_at: string | null;
+}
+
+export interface ApiProductReview {
+  id: number;
+  product_id: number;
+  order_item_id: number;
+  rating: number | null;
+  comment: string | null;
+  customer_name: string;
+  variant_name?: string | null;
+  product_name?: string | null;
+  media?: ApiProductReviewMedia[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApiProductRatingStats {
+  average_rating: number | null;
+  rated_count: number;
+  total_reviews: number;
+  distribution: {
+    "5": number;
+    "4": number;
+    "3": number;
+    "2": number;
+    "1": number;
+  };
+}
+
+export interface ProductReviewsResponse extends PaginatedResponse<ApiProductReview> {
+  stats: ApiProductRatingStats;
+}
+
+export interface OrderItemReviewStatusResponse {
+  order_item_id: number;
+  product_id: number | null;
+  reviewed: boolean;
+  can_review: boolean;
+  review: ApiProductReview | null;
 }
 
 export interface ApiOrder {

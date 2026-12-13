@@ -6,6 +6,7 @@ import { getProductBySlug, getProducts } from "@/lib/api/ecommerce";
 import type { ApiProduct } from "@/lib/api/types";
 import ProductCard from "@/components/krezoema/ProductCard";
 import ProductDetailView from "@/components/krezoema/ProductDetailView";
+import ProductReviewsSection from "@/components/krezoema/ProductReviewsSection";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -152,7 +153,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           </section>
 
           {/* 4. Product Description & Specifications */}
-          <section className="border-t border-border/80 pt-10 sm:pt-14 mb-16 sm:mb-24">
+          <section className="border-t border-border/80 pt-10 sm:pt-14 mb-12 sm:mb-16">
             <div className="max-w-3xl">
               <h2 className="font-sans text-xl sm:text-2xl font-bold text-foreground mb-4">
                 Tentang Produk
@@ -201,6 +202,9 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               </div>
             </div>
           </section>
+
+          {/* 5. Penilaian dan Ulasan Produk */}
+          <ProductReviewsSection productSlug={product.slug} />
 
           {/* 5. Related Products: Mungkin Kamu Suka */}
           {relatedProducts.length > 0 && (

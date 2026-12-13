@@ -4,9 +4,10 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { TransferProofUpload } from "@/components/krezoema/TransferProofUpload";
+import ReviewFormModal from "@/components/krezoema/ReviewFormModal";
 import { useAuth } from "@/context/AuthContext";
 import { getCustomerOrders, cancelCustomerOrder } from "@/lib/api/ecommerce";
-import type { ApiOrder, OrderStatus } from "@/lib/api/types";
+import type { ApiOrder, ApiOrderItem, ApiProductReview, OrderStatus } from "@/lib/api/types";
 import { formatRupiah, resolveImageUrl } from "@/lib/api/helpers";
 import {
   Package,
@@ -31,6 +32,7 @@ import {
   Check,
   Loader2,
   UploadCloud,
+  Star,
 } from "lucide-react";
 
 // Payment status configuration
@@ -341,6 +343,30 @@ export default function PesananPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelSuccessMsg, setCancelSuccessMsg] = useState<string | null>(null);
+
+  // Review State
+  const [reviewTargetItem, setReviewTargetItem] = useState<ApiOrderItem | null>(null);
+  const [reviewSuccessMsg, setReviewSuccessMsg] = useState<string | null>(null);
+
+  const handleReviewSuccess = (createdReview: ApiProductReview) => {
+    const updateOrderItems = (order: ApiOrder): ApiOrder => {
+      if (!order.items) return order;
+      return {
+        ...order,
+        items: order.items.map((it) =>
+          it.id === createdReview.order_item_id
+            ? { ...it, is_reviewed: true, review: createdReview }
+            : it
+        ),
+      };
+    };
+
+    setSelectedOrder((prev) => (prev ? updateOrderItems(prev) : prev));
+    setOrders((prev) => prev.map((o) => updateOrderItems(o)));
+    setReviewTargetItem(null);
+    setReviewSuccessMsg("Terima kasih! Ulasan Anda berhasil dikirim.");
+    setTimeout(() => setReviewSuccessMsg(null), 5000);
+  };
 
   const handleCancelOrderSubmit = async () => {
     if (!selectedOrder) return;
@@ -895,6 +921,14 @@ export default function PesananPage() {
                 </div>
               )}
 
+              {/* Review Success Message */}
+              {reviewSuccessMsg && (
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-medium">{reviewSuccessMsg}</span>
+                </div>
+              )}
+
               {/* Status Timeline */}
               <OrderTimeline
                 status={selectedOrder.status}
@@ -1208,13 +1242,36 @@ export default function PesananPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 sm:text-right shrink-0">
-                          <div className="text-muted-foreground text-xs">
-                            {item.quantity} × {formatRupiah(item.unit_price)}
+                        <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                          <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 sm:text-right">
+                            <div className="text-muted-foreground text-xs">
+                              {item.quantity} × {formatRupiah(item.unit_price)}
+                            </div>
+                            <div className="font-bold text-foreground">
+                              {formatRupiah(item.subtotal)}
+                            </div>
                           </div>
-                          <div className="font-bold text-foreground">
-                            {formatRupiah(item.subtotal)}
-                          </div>
+
+                          {(selectedOrder.status === "completed" ||
+                            (selectedOrder.status as string) === "delivered") && (
+                            <div className="flex items-center justify-end">
+                              {item.is_reviewed || item.review ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>Sudah Diulas</span>
+                                </span>
+                              ) : item.product_id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setReviewTargetItem(item)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-pink text-white text-[11px] font-semibold hover:bg-brand-pink-dark transition-colors shadow-2xs"
+                                >
+                                  <Star className="w-3 h-3 fill-white" />
+                                  <span>Berikan Ulasan</span>
+                                </button>
+                              ) : null}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))
@@ -1483,6 +1540,15 @@ export default function PesananPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* REVIEW FORM MODAL */}
+      {reviewTargetItem && (
+        <ReviewFormModal
+          item={reviewTargetItem}
+          onClose={() => setReviewTargetItem(null)}
+          onSuccess={handleReviewSuccess}
+        />
       )}
     </div>
   );

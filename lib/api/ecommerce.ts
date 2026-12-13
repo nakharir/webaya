@@ -21,6 +21,10 @@ import type {
   PreparedCheckoutPayload,
   CalculateShippingResponse,
   ShippingRateOption,
+  ApiProductReview,
+  ApiProductRatingStats,
+  ProductReviewsResponse,
+  OrderItemReviewStatusResponse,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -317,6 +321,83 @@ export async function cancelCustomerOrder(
   const response = await ecommerceClient.post<{ data: ApiOrder }>(
     `/orders/${encodeURIComponent(String(orderId))}/cancel`,
     payload
+  );
+  return response.data.data;
+}
+
+// ============================================================================
+// Product Reviews & Ratings Endpoints
+// ============================================================================
+
+export async function getProductReviews(
+  slug: string,
+  params?: { page?: number; per_page?: number }
+): Promise<ProductReviewsResponse> {
+  const response = await ecommerceClient.get<ProductReviewsResponse>(
+    `/products/${encodeURIComponent(slug)}/reviews`,
+    { params }
+  );
+  return response.data;
+}
+
+export async function getProductRatingStats(slug: string): Promise<ApiProductRatingStats> {
+  const response = await ecommerceClient.get<{ data: ApiProductRatingStats }>(
+    `/products/${encodeURIComponent(slug)}/rating-stats`
+  );
+  return response.data.data;
+}
+
+export async function getOrderItemReviewStatus(
+  orderItemId: number | string
+): Promise<OrderItemReviewStatusResponse> {
+  const response = await ecommerceClient.get<{ data: OrderItemReviewStatusResponse }>(
+    `/order-items/${encodeURIComponent(String(orderItemId))}/review-status`
+  );
+  return response.data.data;
+}
+
+export async function getMyReviews(params?: {
+  page?: number;
+  per_page?: number;
+}): Promise<PaginatedResponse<ApiProductReview>> {
+  const response = await ecommerceClient.get<PaginatedResponse<ApiProductReview>>(
+    "/reviews/my",
+    { params }
+  );
+  return response.data;
+}
+
+export async function createProductReview(payload: {
+  order_item_id: number;
+  product_id?: number | null;
+  rating?: number | null;
+  comment?: string | null;
+  mediaFiles?: File[];
+}): Promise<ApiProductReview> {
+  const formData = new FormData();
+  formData.append("order_item_id", String(payload.order_item_id));
+  if (payload.product_id !== undefined && payload.product_id !== null) {
+    formData.append("product_id", String(payload.product_id));
+  }
+  if (payload.rating !== undefined && payload.rating !== null) {
+    formData.append("rating", String(payload.rating));
+  }
+  if (payload.comment !== undefined && payload.comment !== null && payload.comment.trim() !== "") {
+    formData.append("comment", payload.comment.trim());
+  }
+  if (payload.mediaFiles && payload.mediaFiles.length > 0) {
+    payload.mediaFiles.forEach((file) => {
+      formData.append("media[]", file);
+    });
+  }
+
+  const response = await ecommerceClient.post<{ data: ApiProductReview }>(
+    "/reviews",
+    formData,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60000,
+    }
   );
   return response.data.data;
 }
