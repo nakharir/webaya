@@ -641,6 +641,12 @@ export default function PesananPage() {
           {/* Orders List View */}
           {!isLoadingOrders && !orderError && orders.length > 0 && (
             <div className="space-y-6">
+              {reviewSuccessMsg && (
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs sm:text-sm flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-medium">{reviewSuccessMsg}</span>
+                </div>
+              )}
               <div className="space-y-4">
                 {paginatedOrders.map((order) => {
                   const statusCfg =
@@ -749,17 +755,51 @@ export default function PesananPage() {
                           </div>
                         </div>
 
-                        {/* Action Buttons: Upload Bukti & Lihat Detail */}
+                        {/* Action Buttons: Upload Bukti / Beri Ulasan & Lihat Detail */}
                         <div className="pt-2 sm:pt-0 flex items-center gap-2 flex-wrap">
-                          {order.payment_status !== "paid" && order.status !== "cancelled" && (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOrder(order)}
-                              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-brand-pink text-white text-xs sm:text-sm font-semibold hover:bg-brand-pink-dark transition-colors shadow-2xs cursor-pointer"
-                            >
-                              <UploadCloud className="w-3.5 h-3.5" />
-                              <span>{order.transfer_proof_url ? "Ganti Bukti" : "Upload Bukti"}</span>
-                            </button>
+                          {order.status !== "completed" ? (
+                            order.payment_status !== "paid" &&
+                            order.status !== "cancelled" && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOrder(order)}
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-brand-pink text-white text-xs sm:text-sm font-semibold hover:bg-brand-pink-dark transition-colors shadow-2xs cursor-pointer"
+                              >
+                                <UploadCloud className="w-3.5 h-3.5" />
+                                <span>
+                                  {order.transfer_proof_url
+                                    ? "Ganti Bukti"
+                                    : "Upload Bukti"}
+                                </span>
+                              </button>
+                            )
+                          ) : (
+                            order.items &&
+                            order.items.length === 1 &&
+                            (() => {
+                              const singleItem = order.items[0];
+                              if (singleItem.is_reviewed || singleItem.review) {
+                                return (
+                                  <span className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs sm:text-sm font-semibold">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Sudah Diulas</span>
+                                  </span>
+                                );
+                              }
+                              if (singleItem.product_id) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => setReviewTargetItem(singleItem)}
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-brand-pink text-white text-xs sm:text-sm font-semibold hover:bg-brand-pink-dark transition-colors shadow-2xs cursor-pointer"
+                                  >
+                                    <Star className="w-3.5 h-3.5 fill-white" />
+                                    <span>Beri Ulasan</span>
+                                  </button>
+                                );
+                              }
+                              return null;
+                            })()
                           )}
                           <button
                             type="button"
@@ -771,6 +811,47 @@ export default function PesananPage() {
                           </button>
                         </div>
                       </div>
+
+                      {order.status === "completed" &&
+                        order.items &&
+                        order.items.length > 1 && (
+                          <div className="mt-4 pt-3.5 border-t border-border/60 space-y-2">
+                            {order.items.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm"
+                              >
+                                <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                                  <span className="font-medium text-foreground truncate">
+                                    {item.product_name}
+                                  </span>
+                                  {item.variant_name && (
+                                    <span className="inline-block text-[11px] font-medium text-brand-pink bg-pink-50 px-1.5 py-0.5 rounded border border-pink-200/60">
+                                      {item.variant_name}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="shrink-0">
+                                  {item.is_reviewed || item.review ? (
+                                    <span className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-semibold">
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      <span>Sudah Diulas</span>
+                                    </span>
+                                  ) : item.product_id ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setReviewTargetItem(item)}
+                                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-pink text-white text-xs font-semibold hover:bg-brand-pink-dark transition-colors shadow-2xs cursor-pointer"
+                                    >
+                                      <Star className="w-3.5 h-3.5 fill-white" />
+                                      <span>Beri Ulasan</span>
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                     </div>
                   );
                 })}
@@ -1251,27 +1332,6 @@ export default function PesananPage() {
                               {formatRupiah(item.subtotal)}
                             </div>
                           </div>
-
-                          {(selectedOrder.status === "completed" ||
-                            (selectedOrder.status as string) === "delivered") && (
-                            <div className="flex items-center justify-end">
-                              {item.is_reviewed || item.review ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  <span>Sudah Diulas</span>
-                                </span>
-                              ) : item.product_id ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setReviewTargetItem(item)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-pink text-white text-[11px] font-semibold hover:bg-brand-pink-dark transition-colors shadow-2xs"
-                                >
-                                  <Star className="w-3 h-3 fill-white" />
-                                  <span>Berikan Ulasan</span>
-                                </button>
-                              ) : null}
-                            </div>
-                          )}
                         </div>
                       </div>
                     ))
