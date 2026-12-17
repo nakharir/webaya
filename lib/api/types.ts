@@ -190,15 +190,19 @@ export interface ShippingRateOption {
   service_name: string;
   shipping_method: string;
   cost: number;
-  etd: string;
+  etd: string | null;
   total_weight: number;
   weight_kg: number;
 }
 
 export interface CalculateShippingResponse {
   destination: {
+    destination_id?: number | null;
     province: string;
     city: string | null;
+    district?: string | null;
+    village?: string | null;
+    postal_code?: string | null;
   };
   total_weight: number;
   weight_kg: number;
@@ -229,6 +233,7 @@ export interface PreparedCheckoutPayload {
   shipping_method?: string;
   shipping_courier?: string;
   shipping_service?: string;
+  expected_shipping_cost?: number;
   payment_method?: string;
   notes: string | null;
   items: PreparedCheckoutItem[];

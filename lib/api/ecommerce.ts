@@ -263,6 +263,9 @@ export async function calculateShippingRates(payload: {
   address_id?: number;
   province?: string;
   city?: string;
+  district?: string;
+  village?: string;
+  postal_code?: string;
   items: { product_id: number; variant_id?: number | null; quantity: number }[];
 }): Promise<CalculateShippingResponse> {
   const response = await ecommerceClient.post<CalculateShippingResponse>(

@@ -139,6 +139,7 @@ export default function CheckoutContent() {
   );
   const [isLoadingShipping, setIsLoadingShipping] = useState<boolean>(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
+  const [shippingRefreshTick, setShippingRefreshTick] = useState<number>(0);
   const [packageWeight, setPackageWeight] = useState<{
     total_weight: number;
     weight_kg: number;
@@ -235,6 +236,9 @@ export default function CheckoutContent() {
           address_id?: number;
           province?: string;
           city?: string;
+          district?: string;
+          village?: string;
+          postal_code?: string;
           items: {
             product_id: number;
             variant_id?: number | null;
@@ -255,6 +259,15 @@ export default function CheckoutContent() {
           if (formData.kota?.trim()) {
             payload.city = formData.kota.trim();
           }
+          if (formData.kecamatan?.trim()) {
+            payload.district = formData.kecamatan.trim();
+          }
+          if (formData.kelurahan?.trim()) {
+            payload.village = formData.kelurahan.trim();
+          }
+          if (formData.kodePos?.trim()) {
+            payload.postal_code = formData.kodePos.trim();
+          }
         }
 
         const result = await calculateShippingRates(payload);
@@ -263,18 +276,16 @@ export default function CheckoutContent() {
 
         const rawRates = result.rates || [];
 
-        // Filter and map available rates strictly to allowed couriers:
-        // 1. JNE Express — REG (Regular)
-        // 2. J&T Express — EZ (Reguler)
-        // Eliminating SiCepat and duplicate services.
+        // Filter and map available rates strictly to allowed couriers & services:
+        // 1. JNE Express — REG
+        // 2. J&T Express — EZ
         const filteredRates: ShippingRateOption[] = [];
 
         // 1. JNE Express — REG (Regular)
         const jneCandidate = rawRates.find(
           (r) =>
             r.courier.toLowerCase() === "jne" &&
-            (r.service_code.toLowerCase() === "reg" ||
-              !r.service_code.toLowerCase().includes("yes")),
+            r.service_code.toUpperCase() === "REG",
         );
         if (jneCandidate) {
           filteredRates.push({
@@ -290,8 +301,9 @@ export default function CheckoutContent() {
         // 2. J&T Express — EZ (Reguler)
         const jntCandidate = rawRates.find(
           (r) =>
-            r.courier.toLowerCase() === "jnt" ||
-            r.courier.toLowerCase() === "j&t",
+            (r.courier.toLowerCase() === "jnt" ||
+              r.courier.toLowerCase() === "j&t") &&
+            r.service_code.toUpperCase() === "EZ",
         );
         if (jntCandidate) {
           filteredRates.push({
@@ -315,7 +327,7 @@ export default function CheckoutContent() {
           setSelectedRate(null);
           setFormData((prev) => ({ ...prev, metodePengiriman: "" }));
           setShippingError(
-            `Tidak ada pilihan kurir pengiriman untuk tujuan "${result.destination?.province || formData.provinsi}". Silakan hubungi admin.`,
+            `Layanan JNE REG dan J&T EZ tidak tersedia untuk tujuan "${result.destination?.city || result.destination?.province || formData.provinsi}".`,
           );
         } else {
           // Keep existing selection if it still matches, otherwise select first rate option (JNE Express — REG)
@@ -373,7 +385,11 @@ export default function CheckoutContent() {
     selectedAddressId,
     formData.provinsi,
     formData.kota,
+    formData.kecamatan,
+    formData.kelurahan,
+    formData.kodePos,
     items,
+    shippingRefreshTick,
   ]);
 
   const handleInputChange = (
@@ -483,6 +499,7 @@ export default function CheckoutContent() {
       shipping_method: checkoutState.shippingMethod,
       shipping_courier: checkoutState.shippingCourier || undefined,
       shipping_service: checkoutState.shippingService || undefined,
+      expected_shipping_cost: selectedRate?.cost,
       payment_method: "manual_transfer",
       notes: checkoutState.notes.trim() || null,
       items: items.map((item) => {
@@ -526,6 +543,9 @@ export default function CheckoutContent() {
       setIsConfirmed(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err: any) {
+      if (err?.response?.data?.error_code === "SHIPPING_RATE_CHANGED") {
+        setShippingRefreshTick((t) => t + 1);
+      }
       const errorMsg =
         err?.response?.data?.message ||
         err?.message ||
@@ -1588,7 +1608,61 @@ export default function CheckoutContent() {
                     aria-label="Metode Pengiriman"
                     className="grid grid-cols-1 sm:grid-cols-2 gap-3"
                   >
-                    {shippingRates.map((rate) => {
+                    {[
+                      {
+                        courier: "jne",
+                        courier_name: "JNE Express",
+                        service_code: "REG",
+                        service_name: "REG (Regular)",
+                      },
+                      {
+                        courier: "jnt",
+                        courier_name: "J&T Express",
+                        service_code: "EZ",
+                        service_name: "EZ (Reguler)",
+                      },
+                    ].map((svc) => {
+                      const rate = shippingRates.find(
+                        (r) =>
+                          r.courier.toLowerCase() === svc.courier &&
+                          r.service_code.toUpperCase() === svc.service_code,
+                      );
+
+                      if (!rate) {
+                        return (
+                          <div
+                            key={`${svc.courier}_${svc.service_code}`}
+                            aria-disabled="true"
+                            className="rounded-2xl border border-border/60 bg-muted/30 p-4 opacity-70 flex items-start justify-between gap-3 cursor-not-allowed"
+                          >
+                            <div className="flex items-start gap-3">
+                              <input
+                                type="radio"
+                                name="metodePengiriman"
+                                disabled
+                                className="mt-1 w-4 h-4 border-border"
+                              />
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-sans text-sm font-bold text-muted-foreground">
+                                    {svc.courier_name}
+                                  </span>
+                                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                                    {svc.service_code}
+                                  </span>
+                                </div>
+                                <span className="text-xs text-muted-foreground block mt-0.5">
+                                  {svc.service_name}
+                                </span>
+                                <span className="text-[11px] text-amber-700 font-medium block mt-1">
+                                  Layanan tidak tersedia untuk tujuan ini
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+
                       const isSelected =
                         selectedRate?.courier === rate.courier &&
                         selectedRate?.service_code === rate.service_code;
@@ -1636,10 +1710,12 @@ export default function CheckoutContent() {
                               <span className="text-xs text-muted-foreground block mt-0.5">
                                 {rate.service_name}
                               </span>
-                              <span className="text-[11px] text-muted-foreground/80 flex items-center gap-1 mt-1">
-                                <Clock className="w-3 h-3 text-brand-pink" />
-                                Estimasi {rate.etd}
-                              </span>
+                              {rate.etd && (
+                                <span className="text-[11px] text-muted-foreground/80 flex items-center gap-1 mt-1">
+                                  <Clock className="w-3 h-3 text-brand-pink" />
+                                  Estimasi {rate.etd}
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
